@@ -109,8 +109,8 @@ function renderDashboardHtml(status) {
       </div>
       <div class="card">
         <div class="kpi-label">Off-Box Connectors</div>
-        <div class="kpi-val">${status.gateway.connectors.length} Active</div>
-        <div class="sub">GitHub + Box via Sprites Gateway</div>
+        <div class="kpi-val">${status.gateway.connectors.filter((c) => c.connected !== false).length} Active</div>
+        <div class="sub">${status.gateway.connectors.map((c) => `${escapeHtml(c.provider === "github" ? "GitHub" : "Box")}: ${c.connected !== false ? "live" : "ready"}`).join(" · ")}</div>
       </div>
       <div class="card">
         <div class="kpi-label">Attacks Defended</div>
@@ -204,7 +204,7 @@ export function createSpriteGuardServer({ config, agent, env = process.env }) {
             message: "Invalid repository format: encoded dot ('%2e') and backslash segments are forbidden.",
           });
         }
-        const repo = url.searchParams.get("repo") || "truegrow/demo-repo";
+        const repo = url.searchParams.get("repo") || config.defaultRepo || "truegrow/demo-repo";
         const result = await agent.triageRepository(repo, { archiveToBox: true });
         return sendJson(res, 200, result);
       }
@@ -240,7 +240,10 @@ export async function startApp(env = process.env) {
   const stateStore = new SpriteStateStore(config.stateDir);
   stateStore.recordBoot(config.spriteName);
 
-  const connectorClient = new SpritesConnectorClient({ gatewayUrl: config.gatewayUrl });
+  const connectorClient = new SpritesConnectorClient({
+    gatewayUrl: config.gatewayUrl,
+    providerGatewayUrls: config.providerGatewayUrls,
+  });
   const agent = new SpriteGuardAgent({ config, connectorClient, stateStore });
   const server = createSpriteGuardServer({ config, agent, env });
 

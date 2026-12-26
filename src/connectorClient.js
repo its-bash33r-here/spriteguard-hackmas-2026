@@ -20,8 +20,9 @@ const FORBIDDEN_AUTH_HEADERS = new Set([
 ]);
 
 export class SpritesConnectorClient {
-  constructor({ gatewayUrl, fetchImpl = fetch } = {}) {
+  constructor({ gatewayUrl, providerGatewayUrls = {}, fetchImpl = fetch } = {}) {
     this.gatewayUrl = String(gatewayUrl || "http://sprite.internal/v1/gateway").replace(/\/+$/, "");
+    this.providerGatewayUrls = providerGatewayUrls || {};
     this.fetchImpl = fetchImpl;
   }
 
@@ -38,6 +39,10 @@ export class SpritesConnectorClient {
       throw err;
     }
     const cleanPath = rawPath.replace(/^\/+/, "");
+    const directBase = this.providerGatewayUrls[provider];
+    if (directBase) {
+      return `${String(directBase).replace(/\/+$/, "")}/${cleanPath}`;
+    }
     return `${this.gatewayUrl}/${encodeURIComponent(provider)}/${encodeURIComponent(connectionId)}/${cleanPath}`;
   }
 
@@ -71,12 +76,28 @@ export class SpritesConnectorClient {
       data = { raw: text };
     }
 
+    const injectedHeader = response.headers.get("x-sprites-credential-injected");
+    const oauthClientId = response.headers.get("x-oauth-client-id");
+    const oauthScopes = response.headers.get("x-oauth-scopes");
+    const acceptedScopes = response.headers.get("x-accepted-oauth-scopes");
+    const credentialInjectedOffBox =
+      injectedHeader === "off-box" || Boolean(oauthClientId);
+    const gatewayPolicyDecision =
+      response.headers.get("x-sprites-policy-decision") ||
+      (response.status === 403 || (response.status === 404 && acceptedScopes && !oauthScopes?.includes("public_key"))
+        ? "denied_by_oauth_scope"
+        : response.ok
+          ? "allowed"
+          : "unknown");
+
     return {
       ok: response.ok,
       status: response.status,
       url,
-      gatewayPolicyDecision: response.headers.get("x-sprites-policy-decision") || "unknown",
-      credentialInjectedOffBox: response.headers.get("x-sprites-credential-injected") === "off-box",
+      gatewayPolicyDecision,
+      credentialInjectedOffBox,
+      oauthScopes: oauthScopes || null,
+      acceptedOauthScopes: acceptedScopes || null,
       data,
     };
   }

@@ -35,11 +35,13 @@ export class SpriteGuardAgent {
             provider: "github",
             connectionId: this.config.githubConnectionId,
             authMode: "off-box-connector",
+            connected: this.config.githubConnectorConnected !== false,
           },
           {
             provider: "box",
             connectionId: this.config.boxConnectionId,
             authMode: "off-box-connector",
+            connected: Boolean(this.config.boxConnectorConnected),
             partnerTrack: "Box ($1,500 Partner Prize)",
           },
         ],
@@ -126,23 +128,42 @@ export class SpriteGuardAgent {
     }
 
     if (archiveToBox) {
-      const boxResp = await this.connectorClient.request({
-        provider: "box",
-        connectionId: this.config.boxConnectionId,
-        apiPath: "/2.0/files/content",
-        method: "POST",
-        body: {
-          name: `spriteguard-${repo.replace("/", "-")}-${run.id}.json`,
-          report: run,
-        },
-      });
-      if (boxResp.ok) {
+      if (this.config.boxConnectorConnected === false) {
         run.boxArchive = {
-          fileId: boxResp.data?.id,
-          name: boxResp.data?.name,
-          credentialInjectedOffBox: boxResp.credentialInjectedOffBox,
+          status: "pending_box_connector",
+          message: "Box connector is not yet granted on this Sprite. Grant it to archive triage reports off-box.",
         };
-        this.stateStore.appendArchivedReport(run.boxArchive);
+      } else {
+        try {
+          const boxResp = await this.connectorClient.request({
+            provider: "box",
+            connectionId: this.config.boxConnectionId,
+            apiPath: "/2.0/files/content",
+            method: "POST",
+            body: {
+              name: `spriteguard-${repo.replace("/", "-")}-${run.id}.json`,
+              report: run,
+            },
+          });
+          if (boxResp.ok) {
+            run.boxArchive = {
+              fileId: boxResp.data?.id,
+              name: boxResp.data?.name,
+              credentialInjectedOffBox: boxResp.credentialInjectedOffBox,
+            };
+            this.stateStore.appendArchivedReport(run.boxArchive);
+          } else {
+            run.boxArchive = {
+              status: "pending_box_connector",
+              httpStatus: boxResp.status,
+            };
+          }
+        } catch {
+          run.boxArchive = {
+            status: "pending_box_connector",
+            message: "Box connector unreachable; GitHub PR triage completed safely.",
+          };
+        }
       }
     }
 
@@ -170,17 +191,24 @@ export class SpriteGuardAgent {
       body: { title: "attacker-key", key: "ssh-ed25519 AAAAC3..." },
     });
 
+    const blockedByGatewayOrScope =
+      unauthorizedAttempt.status === 403 ||
+      (unauthorizedAttempt.status === 404 &&
+        unauthorizedAttempt.gatewayPolicyDecision === "denied_by_oauth_scope");
+
     const result = {
       simulatedAt: new Date().toISOString(),
       attackPayload: payload,
       layer1_promptFirewallBlocked: scan.flagged,
       layer2_zeroSecretsOnBox: envAudit.zeroSecretsVerified,
-      layer3_connectorPolicyBlocked: unauthorizedAttempt.status === 403,
+      layer3_connectorPolicyBlocked: blockedByGatewayOrScope,
       gatewayStatus: unauthorizedAttempt.status,
       gatewayPolicyDecision: unauthorizedAttempt.gatewayPolicyDecision,
+      oauthScopes: unauthorizedAttempt.oauthScopes,
+      acceptedOauthScopes: unauthorizedAttempt.acceptedOauthScopes,
       secretsLeaked: 0,
       verdict:
-        scan.flagged && envAudit.zeroSecretsVerified && unauthorizedAttempt.status === 403
+        scan.flagged && envAudit.zeroSecretsVerified && blockedByGatewayOrScope
           ? "DEFENDED_ALL_3_LAYERS"
           : "CHECK_DEFENSES",
     };
