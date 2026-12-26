@@ -46,3 +46,6 @@ Then open `http://127.0.0.1:8080`.
 4. **Configure off-box Sprites Connectors:** Set up `spriteguard-github` and `spriteguard-box-vault` using the deny-by-default path allowlists in `sprite.connectors.json` (verify via `sprite-env connectors find`).
 5. **Deploy & smoke-test live:** Run `fly deploy`, check `/health`, run 1 live PR triage + Box archive, and trigger 1 attack simulation to confirm live `HTTP 403`.
 7. **Post & submit:** Post the short demo tagging `@flydotio` (X, LinkedIn, Bluesky, or Reddit) and submit via `https://fly.io/hackmas/` before **Jan 1, 2027 23:59:59 PST** (Jan 2, 2027 13:29:59 IST).
+
+
+<!-- demo security review branch -->
