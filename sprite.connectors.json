@@ -1,0 +1,32 @@
+{
+  "schema": "fly-sprites-connectors-policy/v1",
+  "note": "Deny-by-default Sprites Connector policies for SpriteGuard. Apply via Fly.io dashboard or Sprites API (/v1/oauth/connections).",
+  "connectors": [
+    {
+      "provider": "github",
+      "connection_id": "spriteguard-github",
+      "auth_mode": "off-box-oauth",
+      "access_policy": {
+        "allow_all": false,
+        "allowed_paths": [
+          "/repos/*/pulls",
+          "/repos/*/issues",
+          "/user/repos"
+        ]
+      }
+    },
+    {
+      "provider": "box",
+      "connection_id": "spriteguard-box-vault",
+      "auth_mode": "off-box-oauth",
+      "partner_track": "Box ($1,500 Partner Prize)",
+      "access_policy": {
+        "allow_all": false,
+        "allowed_paths": [
+          "/2.0/files/content",
+          "/2.0/folders/*/items"
+        ]
+      }
+    }
+  ]
+}

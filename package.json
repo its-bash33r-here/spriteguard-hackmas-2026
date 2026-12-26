@@ -1,0 +1,16 @@
+{
+  "name": "spriteguard-hackmas-2026",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "description": "SpriteGuard: Zero-Secrets-on-Box personal security & repo triage agent for Fly.io Hack-mas 2026 (Sprites + Sprites Connectors).",
+  "scripts": {
+    "start": "node src/server.js",
+    "demo": "node src/demo.js",
+    "test": "node --test test/spriteguard.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

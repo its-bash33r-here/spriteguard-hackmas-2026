@@ -1,0 +1,9 @@
+.git
+node_modules
+.sprite-state
+test
+PRELAUNCH_CHECK_*.json
+prototype_receipt.json
+rules_verified.json
+SUBMISSION_PACK.json
+README.md
